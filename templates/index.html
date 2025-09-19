@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ar">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Aseem AI — Chat</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs.min.css"
+    />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+    <style>
+      * {
+        font-family: "Noto Kufi Arabic", sans-serif;
+      }
+      :root {
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --user-bg: #d1f5d3;
+        --bot-bg: #e6f3ff;
+        --muted: #6b6b6b;
+      }
+      body {
+        font-family: "Noto Kufi Arabic", sans-serif;
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: #111;
+        transition: background 0.25s, color 0.25s;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 18px;
+        background: linear-gradient(90deg, #1e3c72, #2a5298);
+        color: white;
+        position: fixed;
+        top: 0;
+        width: 98%;
+        z-index: 1000;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .control-btn {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: white;
+        padding: 6px 10px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .control-btn:active {
+        transform: scale(0.98);
+      }
+
+      main {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        background: var(--bg);
+        position: relative;
+        margin-top: 70px;
+      }
+      .panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(20, 20, 30, 0.05);
+        overflow: hidden;
+        padding-bottom: 70px;
+        margin: 10px;
+      }
+      #chat-box {
+        flex: 1;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-y: auto;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.02), transparent);
+      }
+      .msg {
+        max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 12px;
+        font-size: 16px;
+        line-height: 1.5;
+        word-break: break-word;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        animation: fadeIn 0.2s ease;
+      }
+      .user {
+        align-self: flex-end;
+        background: var(--user-bg);
+        border-bottom-right-radius: 6px;
+        text-align: right;
+        direction: rtl;
+      }
+      .bot {
+        align-self: flex-start;
+        background: var(--bot-bg);
+        border-bottom-left-radius: 6px;
+        text-align: right;
+        direction: rtl;
+      }
+      .meta {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+
+      .loading {
+        align-self: flex-start;
+        background: var(--bot-bg);
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-style: italic;
+        color: var(--muted);
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      #input-area {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        gap: 10px;
+        padding: 14px 18px;
+        border-top: 1px solid rgba(0, 0, 0, 0.06);
+        background: var(--panel);
+        z-index: 999;
+      }
+      #user-input {
+        flex: 1;
+        padding: 12px 16px;
+        border-radius: 24px;
+        border: 1px solid #ddd;
+        font-size: 16px;
+        outline: none;
+        font-family: "Noto Kufi Arabic", sans-serif;
+      }
+      #send-btn {
+        padding: 10px 18px;
+        border-radius: 20px;
+        border: none;
+        background: linear-gradient(90deg, #3aa55d, #2b9a4a);
+        color: #fff;
+        cursor: pointer;
+        font-family: "Noto Kufi Arabic", sans-serif;
+      }
+      #send-btn:active {
+        transform: scale(0.99);
+      }
+      #send-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .model-select {
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+      }
+      /* تنسيق محسن للأكواد والقوائم زي Gemini */
+      pre code.hljs {
+        background: #f5f5f5;
+        color: #000;
+        padding: 12px;
+        border-radius: 8px;
+        overflow-x: auto;
+        font-family: "Courier New", monospace;
+        font-size: 14px;
+        white-space: pre-wrap;
+        line-height: 1.6;
+        margin: 10px 0;
+        direction: ltr;
+        text-align: left;
+      }
+      body.dark pre code.hljs {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        direction: ltr;
+        text-align: left;
+      }
+      .bot p[lang="en"],
+      .bot span[lang="en"] {
+        direction: ltr;
+        text-align: left;
+        display: inline-block;
+      }
+      .msg p {
+        margin: 8px 0;
+      } /* مسافات للفقرات */
+      .msg ul,
+      .msg ol {
+        margin: 12px 0;
+        padding-right: 24px;
+        direction: rtl;
+      } /* مسافات للقوائم مع تعديل للنقاط/الأرقام */
+      .msg li {
+        margin-bottom: 10px;
+        line-height: 1.5;
+      } /* عدم التصاق النقاط */
+      .msg br {
+        display: block;
+        margin: 5px 0;
+      } /* سطور جديدة واضحة */
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      body.dark {
+        --bg: #0f1720;
+        --panel: #0b1220;
+        --user-bg: #2b6b3a;
+        --bot-bg: #1b4f78;
+        color: #e6eef6;
+      }
+      body.dark header {
+        background: linear-gradient(90deg, #111827, #0f1724);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+    </style>
+  </head>
+  <body>
+    <header id="app-header">
+      <h1 id="bot-title">Aseem AI — أكاديمي 📚</h1>
+      <div class="controls">
+        <select id="mode-select" class="model-select">
+          <option value="academic">📚 أكاديمي</option>
+          <option value="coding">💻 برمجي</option>
+          <option value="cyber">🛡️ أمني</option>
+        </select>
+        <select id="model-select" class="model-select">
+          <option value="gemini-2.5-flash-lite">Aseem-Ai pro</option>
+          <option value="gemini-2.5-flash">Aseem-Ai 3.2-pro</option>
+          <option value="gemini-2.1-lite">Aseem-Ai-4.5-lite</option>
+        </select>
+        <button id="download-btn" class="control-btn">⬇</button>
+        <button id="clear-btn" class="control-btn">🗑</button>
+        <button id="theme-toggle" class="control-btn">🌙</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="panel">
+        <div id="chat-box" aria-live="polite"></div>
+      </div>
+      <div id="input-area">
+        <input id="user-input" placeholder="أسئل عن أي شيء تريد.." />
+        <button id="send-btn">إرسال</button>
+      </div>
+    </main>
+
+    <script>
+      const themeToggle = document.getElementById("theme-toggle");
+      if (localStorage.getItem("aseem-theme") === "dark")
+        document.body.classList.add("dark");
+      themeToggle.addEventListener("click", () => {
+        document.body.classList.toggle("dark");
+        localStorage.setItem(
+          "aseem-theme",
+          document.body.classList.contains("dark") ? "dark" : "light"
+        );
+      });
+
+      const chatBox = document.getElementById("chat-box");
+      const userInput = document.getElementById("user-input");
+      const sendBtn = document.getElementById("send-btn");
+      const downloadBtn = document.getElementById("download-btn");
+      const clearBtn = document.getElementById("clear-btn");
+      const modelSelect = document.getElementById("model-select");
+      const modeSelect = document.getElementById("mode-select");
+      const header = document.getElementById("app-header");
+      const botTitle = document.getElementById("bot-title");
+
+      function applyModeStyle(mode) {
+        if (mode === "academic") {
+          header.style.background = "linear-gradient(90deg,#1e3c72,#2a5298)";
+          botTitle.textContent = "Aseem AI — أكاديمي 📚";
+          pushMessage(
+            "👋 مرحبًا! أنا مساعدك الأكاديمي، كيف يمكنني مساعدتك؟",
+            "bot"
+          );
+        } else if (mode === "coding") {
+          header.style.background = "linear-gradient(90deg,#0f9b0f,#000000)";
+          botTitle.textContent = "Aseem AI — برمجي 💻";
+          pushMessage(
+            "👋 مرحبًا! أنا مساعدك البرمجي، كيف يمكنني مساعدتك؟",
+            "bot"
+          );
+        } else if (mode === "cyber") {
+          header.style.background = "linear-gradient(90deg,#4b0082,#8a2be2)";
+          botTitle.textContent = "Aseem AI — أمني 🛡️";
+          pushMessage(
+            "👋 مرحبًا! أنا مساعدك الأمني، كيف يمكنني مساعدتك؟",
+            "bot"
+          );
+        }
+      }
+
+      modeSelect.addEventListener("change", () => {
+        applyModeStyle(modeSelect.value);
+      });
+      applyModeStyle("academic");
+
+      function pushMessage(text, who = "bot") {
+        const div = document.createElement("div");
+        div.className = "msg " + (who === "user" ? "user" : "bot");
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        if (who === "user") {
+          // Typing للمستخدم فقط
+          let i = 0;
+          div.innerHTML = "";
+          function typeChar() {
+            if (i < text.length) {
+              div.innerHTML += text[i];
+              i++;
+              setTimeout(typeChar, 5);
+            } else {
+              div.innerHTML += `<div class="meta">${new Date().toLocaleTimeString()}</div>`;
+              div.scrollIntoView({ behavior: "smooth", block: "end" });
+            }
+          }
+          typeChar();
+        } else {
+          // عرض كامل للبوت (زي Gemini): تحويل Markdown ثم عرض فوري مع fade
+          const formattedText = marked.parse(text, { breaks: true });
+          div.innerHTML =
+            formattedText +
+            `<div class="meta">${new Date().toLocaleTimeString()}</div>`;
+          hljs.highlightAll(); // تلوين الأكواد
+          setTimeout(
+            () => div.scrollIntoView({ behavior: "smooth", block: "end" }),
+            100
+          ); // تأخير قصير للعرض
+        }
+      }
+
+      function showLoading() {
+        const loadingDiv = document.createElement("div");
+        loadingDiv.id = "loading-msg";
+        loadingDiv.className = "loading msg bot";
+        loadingDiv.innerHTML = "جاري التفكير";
+        let dots = 0;
+        const interval = setInterval(() => {
+          loadingDiv.innerHTML = `جاري التفكير${".".repeat(dots % 4)}`;
+          dots++;
+        }, 500);
+        chatBox.appendChild(loadingDiv);
+        loadingDiv.scrollIntoView({ behavior: "smooth", block: "end" });
+        return interval;
+      }
+
+      function hideLoading(interval) {
+        clearInterval(interval);
+        const loading = document.getElementById("loading-msg");
+        if (loading) loading.remove();
+      }
+
+      async function sendToServer(message) {
+        const model = modelSelect.value;
+        const mode = modeSelect.value;
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, model, mode }),
+        });
+        if (!res.ok) throw new Error((await res.text()) || "Server error");
+        return await res.json();
+      }
+
+      async function handleSend() {
+        const text = userInput.value.trim();
+        if (!text) return;
+        userInput.value = "";
+        sendBtn.disabled = true;
+        pushMessage(text, "user");
+        const loadingInterval = showLoading();
+        try {
+          const json = await sendToServer(text);
+          hideLoading(loadingInterval);
+          pushMessage(json.reply || "", "bot");
+        } catch (err) {
+          hideLoading(loadingInterval);
+          pushMessage("⚠️ فشل الاتصال: " + err.message, "bot");
+        }
+        sendBtn.disabled = false;
+      }
+
+      userInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleSend();
+        }
+      });
+      sendBtn.addEventListener("click", handleSend);
+      downloadBtn.addEventListener("click", () => {
+        window.location.href = "/export";
+      });
+      clearBtn.addEventListener("click", () => {
+        chatBox.innerHTML = "";
+      });
+    </script>
+  </body>
+</html>
